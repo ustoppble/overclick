@@ -452,6 +452,62 @@ describe("projects over MCP", () => {
     expect(ProjectUpdateOutputSchema.parse(cleared.value).project.repo_url).toBeNull();
   });
 
+  it("takes a file:// repo_url on create and update, and files a card by repo without project_id", async () => {
+    world = await createTestWorld();
+
+    const created = await invokeTool(world.db, ctx(), "project_create", {
+      name: "Local Lab",
+      id_prefix: "LAB",
+      repo_url: "file:///Users/me/lab",
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(ProjectCreateOutputSchema.parse(created.value).project.repo_url).toBe(
+      "file:///Users/me/lab",
+    );
+
+    const updated = await invokeTool(world.db, ctx(), "project_update", {
+      project_id: "LAB",
+      repo_url: "file:///Users/me/lab2",
+    });
+    expect(updated.ok).toBe(true);
+    if (!updated.ok) return;
+    expect(ProjectUpdateOutputSchema.parse(updated.value).project.repo_url).toBe(
+      "file:///Users/me/lab2",
+    );
+
+    const filed = await invokeTool(world.db, ctx(), "task_create", {
+      repo: "/Users/me/lab2",
+      title: "Sem project_id",
+      type: "feature" as const,
+      o_que: "x",
+      por_que: "y",
+      como_confirmo: [{ step: "a", expected: "b" }],
+      mode: "solo" as const,
+      origem,
+    });
+    expect(filed.ok).toBe(true);
+    if (!filed.ok) return;
+    expect(TaskCreateOutputSchema.parse(filed.value).task.short_id).toBe("LAB-1");
+
+    // A repo that matches nothing is refused with the way to register it,
+    // never filed under another project.
+    const refused = await invokeTool(world.db, ctx(), "task_create", {
+      repo: "https://github.com/acme/unknown",
+      title: "Sem projeto",
+      type: "feature" as const,
+      o_que: "x",
+      por_que: "y",
+      como_confirmo: [{ step: "a", expected: "b" }],
+      mode: "solo" as const,
+      origem,
+    });
+    expect(refused.ok).toBe(false);
+    if (refused.ok) return;
+    expect(refused.error.message).toContain("project_create");
+    expect(refused.error.message).toContain("repo_url");
+  });
+
   it("refuses a prefix change while the project holds cards and names the way out", async () => {
     world = await createTestWorld();
     const created = await invokeTool(world.db, ctx(), "project_create", {
@@ -634,6 +690,13 @@ describe("projects over MCP", () => {
       task_id: "MKT-3",
     });
     expect(byNewId.ok).toBe(true);
+
+    // The id it carried before the move still finds it (AGB-32).
+    const byOldId = await invokeTool(world.db, ctx(), "task_get", { task_id: "FUN-1" });
+    expect(byOldId.ok).toBe(true);
+    if (byOldId.ok) {
+      expect(TaskGetOutputSchema.parse(byOldId.value).task.short_id).toBe("MKT-3");
+    }
 
     // Naming the project the card already sits in changes nothing.
     const noop = await invokeTool(world.db, ctx(), "task_update", {

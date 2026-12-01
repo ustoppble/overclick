@@ -15,9 +15,16 @@ bugs, features, refactors, and deployments.
 1. Let the board find the project: pass `repo` to `task_create` (the git
    remote of the repository the work lives in, or the path you work in)
    instead of calling `project_list` first; the answer's `project` says which
-   one it chose and how. Pass `project_id` (the card prefix) when you know it
-   or the card is for another repository: it always wins. Create a project
-   only when the refusal says none matches.
+   one it chose and how. Always send `repo`; never send `project_id` as a
+   fallback to get past a refusal, that is how cards from different
+   repositories end up mixed in one board. Send `project_id` only when the
+   card really belongs to another project than the repository you work in
+   (it wins over `repo`). When the refusal says no project matches, create
+   the project with `project_create` passing `repo_url` (the git remote, or a
+   `file://` path for a repository without a remote) and retry with the same
+   `repo`. A card filed in the wrong project moves with `task_update`
+   passing `project_id`; it gets the destination's id and the old id keeps
+   resolving.
 2. Search before creating a card. For work with more than one card, create or
    select a mission and attach every card to it.
 3. A card is born without a harness: `o_que`, `por_que` and
