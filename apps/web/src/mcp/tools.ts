@@ -3129,7 +3129,7 @@ async function resolveCardProject(
     return {
       refusal: err(
         "NOT_FOUND",
-        `No project in this workspace has a repo_url matching ${found.sought}.${how} If the card belongs to an existing project, pass its project_id (uuid or card prefix); if this repository has no project yet, create it with project_create passing repo_url, then retry.`,
+        `No project in this workspace has a repo_url matching ${found.sought}.${how} This repository has no project yet: create it with project_create passing repo_url (the git remote, or a file:// path for a repository without a remote) and retry with the same repo, so the card lands in the board of its own repository. Do not fall back to another project's project_id unless the card really belongs to that project; project_id wins over repo and is how cards end up mixed in one board. A project that exists but has no repo_url is fixed with project_update passing repo_url.`,
       ),
     };
   }
@@ -5894,7 +5894,27 @@ async function findTask(
     ? await query.for("update")
     : await query;
   const found = rows[0];
-  return found ? { row: found.task, proj: found.project } : null;
+  if (found) return { row: found.task, proj: found.project };
+  if (looksLikeUuid(ref)) return null;
+
+  // A card moved to another project keeps the id it carried in
+  // previous_short_ids (AGB-32): branches, commits and links still name it, so
+  // it keeps resolving. A current id always wins and ids are never reused.
+  const aliasQuery = db
+    .select({ task, project })
+    .from(task)
+    .innerJoin(project, eq(task.projectId, project.id))
+    .where(
+      and(
+        eq(project.workspaceId, ctx.workspaceId),
+        projectScope(principalFromAuth(ctx)),
+        taskScope(principalFromAuth(ctx)),
+        sql`${task.previousShortIds} @> ${JSON.stringify([normalizeShortId(ref)])}::jsonb`,
+      ),
+    )
+    .limit(1);
+  const aliased = (lock ? await aliasQuery.for("update") : await aliasQuery)[0];
+  return aliased ? { row: aliased.task, proj: aliased.project } : null;
 }
 
 /** The subtasks of `parentId` the caller may see, by the same scope as every read. */
