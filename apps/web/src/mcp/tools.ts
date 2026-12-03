@@ -67,7 +67,7 @@ import {
   canonicalTranscriptModel,
   identityFromTranscript,
 } from "./transcript-model";
-import { logToolFailure, newErrorRef } from "./safe-log";
+import { logToolFailure, newErrorRef, reasonOf } from "./safe-log";
 import { usageFromTranscript } from "./transcript-usage";
 import {
   and,
@@ -474,9 +474,12 @@ export async function invokeTool(
     // failed SQL and its parameters (see safe-log).
     const ref = newErrorRef();
     logToolFailure(name, error, ref);
+    const reason = reasonOf(error);
     return err(
       "INTERNAL",
-      `Unexpected server error while running ${name} (ref ${ref}). Check the ids and values you passed and try again; quote the ref to whoever runs the server.`,
+      reason
+        ? `Server error while running ${name}: ${reason} (ref ${ref}). Quote the ref to whoever runs the server.`
+        : `Unexpected server error while running ${name} (ref ${ref}). Check the ids and values you passed and try again; quote the ref to whoever runs the server.`,
     );
   }
 

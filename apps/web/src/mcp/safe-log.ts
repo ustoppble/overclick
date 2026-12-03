@@ -20,6 +20,25 @@ function codeOf(error: unknown): string | null {
   return null;
 }
 
+/**
+ * Postgres SQLSTATEs whose meaning is safe to tell the agent: they name the
+ * class of failure without the SQL or the values behind it.
+ */
+const SQLSTATE_REASONS: Record<string, string> = {
+  "22001": "a text value is longer than its database column allows",
+  "22003": "a number is too large for its database column",
+  "22007": "a date or time value is not valid",
+  "22P02": "a value has the wrong format for its database column",
+  "23502": "a required value is missing",
+  "23503": "a referenced record does not exist",
+  "23505": "a record with the same key already exists",
+};
+
+export function reasonOf(error: unknown): string | null {
+  const code = codeOf(error);
+  return code ? (SQLSTATE_REASONS[code] ?? null) : null;
+}
+
 export function newErrorRef(): string {
   return randomUUID().slice(0, 8);
 }

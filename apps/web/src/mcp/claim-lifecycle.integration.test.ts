@@ -164,4 +164,55 @@ describe("orphaned claim lifecycle", () => {
     expect(stillDenied.ok).toBe(false);
     if (!stillDenied.ok) expect(stillDenied.error.code).toBe("ALREADY_CLAIMED");
   });
+  // Postgres integer stops at 2_147_483_647 ms, about 24.8 days: a claim older
+  // than that used to make every closing write fail.
+  const thirtyDaysAgo = () => new Date(Date.now() - 30 * 24 * 60 * 60_000);
+
+  it("releases an attempt claimed more than 24.8 days ago", async () => {
+    world = await createTestWorld();
+    const created = await card("Forgotten claim");
+    await invokeTool(world.db, ctxA(), "task_claim", { task_id: created.id });
+    await world.db
+      .update(executionAttempt)
+      .set({ startedAt: thirtyDaysAgo() })
+      .where(eq(executionAttempt.taskId, created.id));
+
+    const released = await invokeTool(world.db, manager(), "task_release", {
+      task_id: created.id,
+      reason: "claim forgotten for a month",
+    });
+    expect(released.ok).toBe(true);
+    if (!released.ok) return;
+    expect(TaskReleaseOutputSchema.parse(released.value).task.status).toBe("aberto");
+
+    const [attempt] = await world.db
+      .select()
+      .from(executionAttempt)
+      .where(eq(executionAttempt.taskId, created.id));
+    expect(attempt?.serverDurationMs).toBeGreaterThan(2_147_483_647);
+  });
+
+  it("delivers an attempt claimed more than 24.8 days ago", async () => {
+    world = await createTestWorld();
+    const created = await card("Long delivery");
+    await invokeTool(world.db, ctxA(), "task_claim", { task_id: created.id });
+    await world.db
+      .update(executionAttempt)
+      .set({ startedAt: thirtyDaysAgo() })
+      .where(eq(executionAttempt.taskId, created.id));
+
+    const delivered = await invokeTool(world.db, ctxA(), "task_deliver", {
+      task_id: created.id,
+      summary: "Finished after a month.",
+      usage: { segments: [{ model: "opus-5-5", input: 10, output: 20, cache_read: 3_000_000_000, cache_write: 0 }], turns: 1 },
+    });
+    expect(delivered.ok).toBe(true);
+
+    const [attempt] = await world.db
+      .select()
+      .from(executionAttempt)
+      .where(eq(executionAttempt.taskId, created.id));
+    expect(attempt?.serverDurationMs).toBeGreaterThan(2_147_483_647);
+    expect(attempt?.tokensCache).toBe(3_000_000_000);
+  });
 });

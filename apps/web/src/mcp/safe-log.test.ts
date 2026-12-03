@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { describeError, logToolFailure } from "./safe-log";
+import { describeError, logToolFailure, reasonOf } from "./safe-log";
 import { invokeTool } from "./tools";
 import type { AuthContext, McpDatabase } from "./types";
 
@@ -92,5 +92,27 @@ describe("logging a failed tool call", () => {
     expect(logged).toMatch(/operation=task_list type=Error code=42P01 ref=[0-9a-f]{8}/);
     const ref = /ref=([0-9a-f]{8})/.exec(logged)?.[1];
     expect(answer).toContain(ref);
+  });
+  it("names the reason of a known database failure without its SQL or values", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const cause = Object.assign(new Error('value "2544215892" is out of range for type integer'), {
+      name: "PostgresError",
+      code: "22003",
+    });
+    const boom = new Error('Failed query: update "execution_attempt" set "server_duration_ms" = $1\nparams: 2544215892', { cause });
+    expect(reasonOf(boom)).toBe("a number is too large for its database column");
+    expect(reasonOf(driverError())).toBeNull();
+
+    const db = new Proxy({}, { get: () => { throw boom; } }) as unknown as McpDatabase;
+    const ctx = { tokenId: "t", workspaceId: "w", tokenLabel: "x", userId: "u", role: "admin" } as AuthContext;
+    const result = await invokeTool(db, ctx, "task_list", {});
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.message).toContain("a number is too large for its database column");
+    expect(result.error.message).toMatch(/ref [0-9a-f]{8}/);
+    for (const leaked of ["2544215892", "execution_attempt", "params"]) {
+      expect(result.error.message).not.toContain(leaked);
+    }
   });
 });

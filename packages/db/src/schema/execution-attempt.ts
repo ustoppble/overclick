@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   index,
   integer,
@@ -57,9 +58,9 @@ export const executionAttempt = pgTable(
    * Null on an attempt that reported no token counter at all.
    */
   usageSegments: jsonb("usage_segments").$type<UsageSegment[]>(),
-  tokensIn: integer("tokens_in"),
-  tokensOut: integer("tokens_out"),
-  tokensCache: integer("tokens_cache"),
+  tokensIn: bigint("tokens_in", { mode: "number" }),
+  tokensOut: bigint("tokens_out", { mode: "number" }),
+  tokensCache: bigint("tokens_cache", { mode: "number" }),
   /** Raw figure the executor volunteered; never confused with board math. */
   reportedCostUsd: numeric("reported_cost_usd", { precision: 12, scale: 6 }),
   /** Frozen cost derived when deliver/task_update processed this attempt. */
@@ -70,13 +71,13 @@ export const executionAttempt = pgTable(
   costUnpricedModels: jsonb("cost_unpriced_models").$type<string[]>(),
   /** Per-model snapshot used by Insights without consulting today's prices. */
   costBreakdown: jsonb("cost_breakdown").$type<CostBreakdownSegment[]>(),
-  durationMs: integer("duration_ms"),
+  durationMs: bigint("duration_ms", { mode: "number" }),
   /**
    * Duration the SERVER measured from claim to deliver. Telemetry that does
    * not depend on agent goodwill: it exists even when the agent reports no
    * usage at all.
    */
-  serverDurationMs: integer("server_duration_ms"),
+  serverDurationMs: bigint("server_duration_ms", { mode: "number" }),
   turns: integer("turns"),
   /** True when the reported usage numbers are the executor's estimate. */
   usageEstimated: boolean("usage_estimated").notNull().default(false),

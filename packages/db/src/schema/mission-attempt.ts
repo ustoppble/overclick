@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   check,
   index,
@@ -60,9 +61,9 @@ export const missionAttempt = pgTable(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     /** Cumulative segments; one entry per model that actually ran. */
     usageSegments: jsonb("usage_segments").$type<UsageSegment[]>(),
-    tokensIn: integer("tokens_in"),
-    tokensOut: integer("tokens_out"),
-    tokensCache: integer("tokens_cache"),
+    tokensIn: bigint("tokens_in", { mode: "number" }),
+    tokensOut: bigint("tokens_out", { mode: "number" }),
+    tokensCache: bigint("tokens_cache", { mode: "number" }),
     /** Raw executor figure, used only when the board cannot price segments. */
     reportedCostUsd: numeric("reported_cost_usd", {
       precision: 12,
@@ -74,8 +75,8 @@ export const missionAttempt = pgTable(
     costStatus: text("cost_status").$type<CostStatus>(),
     costUnpricedModels: jsonb("cost_unpriced_models").$type<string[]>(),
     costBreakdown: jsonb("cost_breakdown").$type<CostBreakdownSegment[]>(),
-    durationMs: integer("duration_ms"),
-    serverDurationMs: integer("server_duration_ms"),
+    durationMs: bigint("duration_ms", { mode: "number" }),
+    serverDurationMs: bigint("server_duration_ms", { mode: "number" }),
     turns: integer("turns"),
     usageEstimated: boolean("usage_estimated").notNull().default(false),
     usageSuspect: boolean("usage_suspect").notNull().default(false),
