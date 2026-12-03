@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   check,
   index,
@@ -32,10 +33,10 @@ export const missionAttemptReport = pgTable(
       .default("rodada"),
     /** Snapshot cumulative from the start, never a delta. */
     usageSegments: jsonb("usage_segments").$type<UsageSegment[]>(),
-    tokensIn: integer("tokens_in"),
-    tokensOut: integer("tokens_out"),
-    tokensCache: integer("tokens_cache"),
-    durationMs: integer("duration_ms"),
+    tokensIn: bigint("tokens_in", { mode: "number" }),
+    tokensOut: bigint("tokens_out", { mode: "number" }),
+    tokensCache: bigint("tokens_cache", { mode: "number" }),
+    durationMs: bigint("duration_ms", { mode: "number" }),
     turns: integer("turns"),
     estimated: boolean("estimated").notNull().default(false),
     /** Result fields are meaningful only for the final checkpoint. */
